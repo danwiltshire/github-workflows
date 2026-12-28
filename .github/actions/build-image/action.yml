@@ -18,6 +18,10 @@ inputs:
     description: "Newline-delimited Docker BuildKit secrets, for example id=npmrc,src=/path/to/.npmrc."
     required: false
     default: ""
+  push:
+    description: "Push the built image to the configured repository."
+    required: false
+    default: "false"
   tag-prefix:
     description: "Prefix for image tags, for example ui produces ui-latest and ui-abcdef1."
     required: false
@@ -27,7 +31,8 @@ inputs:
     required: true
   aws-role-arn:
     description: "AWS IAM role ARN used to publish the image to ECR."
-    required: true
+    required: false
+    default: ""
 
 outputs:
   sha-tag:
@@ -63,14 +68,14 @@ runs:
         echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
     - name: Configure AWS credentials
-      if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+      if: inputs.push == 'true'
       uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
       with:
         role-to-assume: ${{ inputs.aws-role-arn }}
         aws-region: eu-west-2
 
     - name: Log in to Amazon ECR
-      if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+      if: inputs.push == 'true'
       uses: aws-actions/amazon-ecr-login@03f1aad4c6c7ffd436567f42f9384779290529bd # v2
       with:
         registries: "426576223955"
@@ -82,6 +87,6 @@ runs:
         file: ${{ inputs.file }}
         build-args: ${{ inputs.build-args }}
         secrets: ${{ inputs.build-secrets }}
-        push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'pull_request' }}
+        push: ${{ inputs.push == 'true' }}
         tags: ${{ steps.meta.outputs.tags }}
         labels: ${{ steps.meta.outputs.labels }}
