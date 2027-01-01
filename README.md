@@ -226,7 +226,7 @@ Only the configuration required for version bumping and publishing GitHub releas
 
 Merges YAML values into a file in the calling repository and commits the change. Unlike [Update GitOps values](#update-gitops-values), this workflow does not assume an application/environment directory structure or target a separate repository.
 
-The caller must grant `contents: write` permission. Commits made with the workflow token do not trigger a new workflow run.
+The caller must grant `contents: write` permission. The workflow pushes to the source branch for pull requests, the triggering branch for branch events, and the repository's default branch for tag or release events. Commits made with the workflow token do not trigger a new workflow run.
 
 ### Inputs
 
