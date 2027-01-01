@@ -5,6 +5,7 @@
 | [Build image](#build-image)                   | Builds and optionally publishes Docker images to Amazon ECR.     |
 | [Python Semantic Release](#python-semantic-release) | Creates versioned GitHub releases for Python projects.    |
 | [Update GitOps values](#update-gitops-values) | Updates application environment values in the GitOps repository. |
+| [Update YAML values](#update-yaml-values)     | Updates a YAML file in the calling repository.                    |
 
 ## Composite actions
 
@@ -220,6 +221,47 @@ jobs:
 ```
 
 Only the configuration required for version bumping and publishing GitHub release assets is generated. The workflow does not currently upload distribution artifacts to the workflow run or publish packages to a package index.
+
+## Update YAML values
+
+Merges YAML values into a file in the calling repository and commits the change. Unlike [Update GitOps values](#update-gitops-values), this workflow does not assume an application/environment directory structure or target a separate repository.
+
+The caller must grant `contents: write` permission. Commits made with the workflow token do not trigger a new workflow run.
+
+### Inputs
+
+| Input    | Type   | Required | Default | Description                                                                  |
+| -------- | ------ | -------- | ------- | ---------------------------------------------------------------------------- |
+| `path`   | string | Yes      | —       | Path to the YAML file relative to the calling repository root.                |
+| `values` | string | Yes      | —       | Non-empty YAML mapping to merge into the file; quote values that must be strings. |
+
+### Outputs
+
+| Output | Description                           |
+| ------ | ------------------------------------- |
+| None   | This workflow does not define outputs. |
+
+### Usage
+
+```yaml
+name: Update configuration
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    uses: danwiltshire/github-workflows/.github/workflows/update-yaml-values.yml@main
+    with:
+      path: config/production.yaml
+      values: |
+        image:
+          tag: "abcdef1"
+        replicas: 3
+```
 
 ## Update GitOps values
 

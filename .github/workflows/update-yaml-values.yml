@@ -1,0 +1,75 @@
+name: Update YAML values
+
+on:
+  workflow_call:
+    inputs:
+      path:
+        description: "Path to the YAML file to update, relative to the repository root."
+        type: string
+        required: true
+      values:
+        description: 'YAML mapping to merge, for example imageTag: "abcdef" or celery: {imageTag: "abcdef"}. Quote values that must be strings.'
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          persist-credentials: true
+
+      - name: Update YAML values
+        env:
+          VALUES_PATH: ${{ inputs.path }}
+          VALUES: ${{ inputs.values }}
+        run: |
+          set -euo pipefail
+
+          case "$VALUES_PATH" in
+            ""|/*|..|../*|*/../*|*/..)
+              echo "::error::Path must be a relative path within the repository."
+              exit 1
+              ;;
+          esac
+
+          if [[ ! -f "$VALUES_PATH" ]]; then
+            echo "::error::YAML file does not exist: $VALUES_PATH"
+            exit 1
+          fi
+
+          resolved_path=$(realpath -m "$VALUES_PATH")
+          if [[ "$resolved_path" != "$GITHUB_WORKSPACE/"* ]]; then
+            echo "::error::Path must resolve within the repository."
+            exit 1
+          fi
+
+          if ! yq -n -e '(env(VALUES) | tag) == "!!map" and (env(VALUES) | length > 0)' > /dev/null; then
+            echo "::error::Values must be a non-empty YAML mapping."
+            exit 1
+          fi
+
+          yq -i '. *= env(VALUES)' "$VALUES_PATH"
+
+      - name: Commit and push YAML values update
+        env:
+          VALUES_PATH: ${{ inputs.path }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -- "$VALUES_PATH"
+          if git diff --cached --quiet -- "$VALUES_PATH"; then
+            echo "No changes to commit."
+            exit 0
+          fi
+
+          git commit -m "chore: update YAML values"
+          git push
