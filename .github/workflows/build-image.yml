@@ -19,10 +19,6 @@ on:
         description: "Newline-delimited Docker build arguments, for example VERSION=1.2.3."
         type: string
         default: ""
-      push:
-        description: "Push the built image to the configured repository."
-        type: boolean
-        default: false
       tag-prefix:
         description: "Prefix for image tags, for example ui produces ui-latest and ui-abcdef1."
         type: string
@@ -78,14 +74,14 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
       - name: Configure AWS credentials
-        if: inputs.push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN_ECR_PUBLISH }}
           aws-region: eu-west-2
 
       - name: Log in to Amazon ECR
-        if: inputs.push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
         uses: aws-actions/amazon-ecr-login@03f1aad4c6c7ffd436567f42f9384779290529bd # v2
         with:
           registries: "426576223955"
@@ -96,6 +92,6 @@ jobs:
           context: ${{ inputs.context }}
           file: ${{ inputs.file }}
           build-args: ${{ inputs.build-args }}
-          push: ${{ inputs.push }}
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
